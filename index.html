@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NQ Live Dashboard - Nasdaq 100 Futures Analysis</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Bebas+Neue&display=swap');
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: #0b0e17; }
+        ::-webkit-scrollbar-thumb { background: #1c2a40; border-radius: 2px; }
+        
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .spin { animation: spin 1s linear infinite; }
+        .pulse { animation: pulse 2s infinite; }
+        .fadeUp { animation: fadeUp 0.4s ease-out; }
+        
+        body {
+            background: #07090f;
+            color: #c8daf0;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 12px;
+            min-height: 100vh;
+        }
+        
+        .header {
+            background: #0b0e17;
+            border-bottom: 1px solid #141c2e;
+            padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+        
+        .logo {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 30px;
+            letter-spacing: 4px;
+            color: #00d48a;
+            line-height: 1;
+        }
+        
+        .subtitle {
+            border-left: 1px solid #141c2e;
+            padding-left: 10px;
+        }
+        
+        .subtitle-main {
+            font-size: 9px;
+            color: #3a5070;
+            letter-spacing: 2px;
+        }
+        
+        .subtitle-sub {
+            font-size: 9px;
+            color: #6a8aaa;
+            letter-spacing: 1px;
+        }
+        
+        .spacer { flex: 1; }
+        
+        .clock {
+            text-align: right;
+            min-width: 76px;
+        }
+        
+        .clock-time {
+            font-size: 15px;
+            font-weight: 600;
+        }
+        
+        .clock-date {
+            font-size: 9px;
+            color: #3a5070;
+        }
+        
+        .button {
+            cursor: pointer;
+            border: none;
+            font-family: inherit;
+            transition: all 0.15s;
+            padding: 6px 18px;
+            border-radius: 3px;
+            font-size: 10px;
+            letter-spacing: 2px;
+            font-weight: 600;
+        }
+        
+        .button:hover { filter: brightness(1.15); transform: translateY(-1px); }
+        .button:active { transform: translateY(0); }
+        
+        .btn-analyze {
+            background: linear-gradient(135deg, #00d48a, #00b870);
+            color: #001a0e;
+            border: 1px solid #00d48a60;
+        }
+        
+        .btn-analyze:disabled {
+            background: #1c2a40;
+            color: #3a5070;
+            border: 1px solid #141c2e;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 0;
+            min-height: calc(100vh - 60px);
+        }
+        
+        .sidebar {
+            background: #0b0e17;
+            border-right: 1px solid #141c2e;
+            overflow-y: auto;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .gex-title {
+            font-size: 9px;
+            color: #a29bfe;
+            letter-spacing: 2px;
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        .gex-section {
+            background: #a29bfe0a;
+            border: 1px solid #a29bfe30;
+            border-radius: 4px;
+            padding: 10px;
+        }
+        
+        .gex-label {
+            font-size: 9px;
+            color: #6a8aaa;
+            letter-spacing: 1px;
+            margin-bottom: 3px;
+        }
+        
+        .gex-input {
+            width: 100%;
+            background: #07090f;
+            border: 1px solid #141c2e;
+            border-radius: 3px;
+            color: #c8daf0;
+            font-size: 11px;
+            padding: 7px 9px;
+            font-family: 'IBM Plex Mono', monospace;
+            margin-bottom: 8px;
+        }
+        
+        .gex-input:focus {
+            outline: none;
+            border-color: #00d48a55;
+        }
+        
+        .content {
+            padding: 20px;
+            overflow-y: auto;
+            background: #07090f;
+        }
+        
+        .idle-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 70vh;
+            gap: 16px;
+            color: #1c2a40;
+        }
+        
+        .idle-icon { font-size: 72px; opacity: 0.4; line-height: 1; }
+        
+        .idle-title {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 16px;
+            letter-spacing: 4px;
+        }
+        
+        .idle-text {
+            font-size: 10px;
+            color: #3a5070;
+            text-align: center;
+            max-width: 320px;
+            line-height: 1.6;
+        }
+        
+        .loading-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 70vh;
+            gap: 16px;
+        }
+        
+        .spinner {
+            width: 56px;
+            height: 56px;
+            border: 2px solid #1c2a40;
+            border-top: 2px solid #00d48a;
+            border-radius: 50%;
+        }
+        
+        .loading-title {
+            font-size: 12px;
+            color: #00d48a;
+            letter-spacing: 3px;
+        }
+        
+        .loading-text {
+            font-size: 10px;
+            color: #3a5070;
+        }
+        
+        .error-box {
+            background: #ff3f5e11;
+            border: 1px solid #ff3f5e44;
+            border-radius: 4px;
+            padding: 18px;
+            color: #ff3f5e;
+            font-size: 11px;
+            line-height: 1.7;
+        }
+        
+        .error-text { color: #6a8aaa; }
+        
+        .analysis-result {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 2px;
+            border-bottom: 1px solid #141c2e;
+            margin-bottom: 14px;
+        }
+        
+        .tab-btn {
+            cursor: pointer;
+            background: none;
+            border: none;
+            padding: 7px 16px;
+            font-size: 10px;
+            letter-spacing: 2px;
+            color: #3a5070;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -1px;
+            font-family: inherit;
+            transition: color 0.15s;
+        }
+        
+        .tab-btn.active {
+            color: #00d48a;
+            border-bottom-color: #00d48a;
+        }
+        
+        .tab-btn:hover { color: #6a8aaa; }
+        
+        .bias-card {
+            background: #00d48a0e;
+            border: 1px solid #00d48a35;
+            border-radius: 6px;
+            padding: 18px 20px;
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+            flex-wrap: wrap;
+        }
+        
+        .bias-label {
+            font-size: 9px;
+            color: #3a5070;
+            letter-spacing: 2px;
+            margin-bottom: 4px;
+        }
+        
+        .bias-value {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 42px;
+            color: #00d48a;
+            letter-spacing: 5px;
+            line-height: 1;
+            margin-bottom: 8px;
+        }
+        
+        .bias-summary {
+            flex: 1;
+            min-width: 240px;
+            font-size: 11px;
+            color: #c8daf0;
+            line-height: 1.8;
+        }
+        
+        .info-box {
+            background: #0b0e17;
+            border: 1px solid #141c2e;
+            border-radius: 4px;
+            padding: 14px;
+            font-size: 10px;
+            color: #6a8aaa;
+            line-height: 1.7;
+        }
+        
+        .info-title { color: #3a5070; font-weight: 600; }
+        
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <!-- HEADER -->
+    <div class="header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <div class="logo">NQ</div>
+            <div class="subtitle">
+                <div class="subtitle-main">NASDAQ 100 FUTURES</div>
+                <div class="subtitle-sub">LIVE WEB-SUCHE · GEX</div>
+            </div>
+        </div>
+        <div class="spacer"></div>
+        <button class="button btn-analyze" onclick="runAnalysis()" id="analyzeBtn">▸ ANALYSIEREN</button>
+        <div class="clock">
+            <div class="clock-time" id="clockTime">00:00:00</div>
+            <div class="clock-date" id="clockDate">Mo. 6. Jun</div>
+        </div>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <div class="container">
+        <!-- SIDEBAR -->
+        <div class="sidebar">
+            <div class="gex-title">◆ TLADe GEX LEVELS</div>
+            <div class="gex-section">
+                <div class="gex-label">Spot / Aktueller Preis</div>
+                <input class="gex-input" id="spot" placeholder="z.B. 30450" type="number">
+                
+                <div class="gex-label">Zero Gamma (ZG)</div>
+                <input class="gex-input" id="zeroGamma" placeholder="z.B. 30860" type="number">
+                
+                <div class="gex-label">Call Wall</div>
+                <input class="gex-input" id="callWall" placeholder="z.B. 31000" type="number">
+                
+                <div class="gex-label">Put Wall (stärkste)</div>
+                <input class="gex-input" id="putWall" placeholder="z.B. 29473" type="number">
+                
+                <div class="gex-label">Max Pain</div>
+                <input class="gex-input" id="maxPain" placeholder="z.B. 30323" type="number">
+                
+                <div class="gex-label">Expected Move High</div>
+                <input class="gex-input" id="emHigh" placeholder="z.B. 30866" type="number">
+                
+                <div class="gex-label">Expected Move Low</div>
+                <input class="gex-input" id="emLow" placeholder="z.B. 30097" type="number">
+                
+                <div style="font-size: 9px; color: #3a5070; margin-top: 12px; line-height: 1.5;">
+                    Die News werden live per Web-Suche geholt (Fed, CPI, Tech-Earnings, Yields, VIX, Fear&Greed).
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTENT -->
+        <div class="content">
+            <!-- IDLE STATE -->
+            <div id="idleState" class="idle-state">
+                <div class="idle-icon">◈</div>
+                <div class="idle-title">BEREIT</div>
+                <div class="idle-text">
+                    Optional GEX-Levels links eintragen, dann <b style="color: #00d48a;">ANALYSIEREN</b>. 
+                    Die KI sucht live aktuelle Marktnews und erstellt deine NQ-Analyse.
+                </div>
+            </div>
+
+            <!-- LOADING STATE -->
+            <div id="loadingState" class="loading-state hidden">
+                <div class="spinner spin"></div>
+                <div class="loading-title">LIVE-ANALYSE LÄUFT</div>
+                <div class="loading-text" id="loadingText">Durchsuche aktuelle Marktnews...</div>
+                <div style="font-size: 9px; color: #1c2a40; max-width: 280px; text-align: center; line-height: 1.6;">
+                    Die Web-Suche kann 20-40 Sekunden dauern.
+                </div>
+            </div>
+
+            <!-- ERROR STATE -->
+            <div id="errorState" class="error-box hidden">
+                <span id="errorMsg"></span><br>
+                <span class="error-text" style="margin-top: 8px; display: block;">Bitte erneut auf ANALYSIEREN drücken.</span>
+            </div>
+
+            <!-- ANALYSIS RESULT -->
+            <div id="analysisResult" class="analysis-result hidden">
+                <div class="tabs">
+                    <button class="tab-btn active" onclick="switchTab('overview')">OVERVIEW</button>
+                    <button class="tab-btn" onclick="switchTab('levels')">LEVELS</button>
+                    <button class="tab-btn" onclick="switchTab('trade')">TRADE</button>
+                    <button class="tab-btn" onclick="switchTab('sentiment')">SENTIMENT</button>
+                </div>
+
+                <!-- OVERVIEW TAB -->
+                <div id="overviewTab">
+                    <div class="bias-card">
+                        <div>
+                            <div class="bias-label">TAGES-BIAS</div>
+                            <div class="bias-value" id="biasBig">BULLISH</div>
+                            <div id="biasStrengthBars" style="display: flex; gap: 4px;"></div>
+                        </div>
+                        <div class="bias-summary" id="summarySummary">Laden...</div>
+                    </div>
+                    <div class="info-box">
+                        <div id="analysisContent">Wird geladen...</div>
+                    </div>
+                </div>
+
+                <!-- LEVELS TAB -->
+                <div id="levelsTab" class="hidden">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+                        <div style="background: #ff3f5e0a; border: 1px solid #ff3f5e30; border-radius: 4px; padding: 16px;">
+                            <div style="font-size: 9px; color: #ff3f5e; letter-spacing: 2px; margin-bottom: 12px;">▲ RESISTANCE</div>
+                            <div id="resistanceLevels" style="color: #ff7090; font-size: 13px; font-weight: 600;">—</div>
+                        </div>
+                        <div style="background: #f0c0400a; border: 1px solid #f0c04030; border-radius: 4px; padding: 16px; text-align: center;">
+                            <div style="font-size: 9px; color: #f0c040; letter-spacing: 2px; margin-bottom: 12px;">◈ PIVOT</div>
+                            <div id="pivotLevel" style="color: #f0c040; font-size: 14px; font-weight: 600;">—</div>
+                        </div>
+                        <div style="background: #00d48a0a; border: 1px solid #00d48a30; border-radius: 4px; padding: 16px;">
+                            <div style="font-size: 9px; color: #00d48a; letter-spacing: 2px; margin-bottom: 12px;">▼ SUPPORT</div>
+                            <div id="supportLevels" style="color: #00d48a; font-size: 13px; font-weight: 600;">—</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TRADE TAB -->
+                <div id="tradeTab" class="hidden">
+                    <div style="background: #00d48a0d; border: 1px solid #00d48a35; border-radius: 6px; padding: 24px;">
+                        <div style="font-size: 9px; color: #3a5070; letter-spacing: 2px; margin-bottom: 8px;">TRADE SETUP</div>
+                        <div style="font-family: 'Bebas Neue'; font-size: 52px; color: #00d48a; letter-spacing: 7px; line-height: 1; margin-bottom: 20px;" id="tradeDir">LONG</div>
+                        <div style="display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;">
+                            <div style="background: #1c2a40; border: 1px solid #141c2e; border-radius: 4px; padding: 10px 14px; flex: 1; min-width: 90px;">
+                                <div style="font-size: 9px; color: #3a5070; letter-spacing: 2px; margin-bottom: 5px;">ENTRY</div>
+                                <div style="font-size: 14px; color: #6a8aaa; font-weight: 600;" id="tradeEntry">—</div>
+                            </div>
+                            <div style="background: #1c2a40; border: 1px solid #141c2e; border-radius: 4px; padding: 10px 14px; flex: 1; min-width: 90px;">
+                                <div style="font-size: 9px; color: #3a5070; letter-spacing: 2px; margin-bottom: 5px;">TARGET</div>
+                                <div style="font-size: 14px; color: #00d48a; font-weight: 600;" id="tradeTarget">—</div>
+                            </div>
+                            <div style="background: #1c2a40; border: 1px solid #141c2e; border-radius: 4px; padding: 10px 14px; flex: 1; min-width: 90px;">
+                                <div style="font-size: 9px; color: #3a5070; letter-spacing: 2px; margin-bottom: 5px;">STOP</div>
+                                <div style="font-size: 14px; color: #ff3f5e; font-weight: 600;" id="tradeStop">—</div>
+                            </div>
+                        </div>
+                        <div style="background: #07090f; border-radius: 4px; padding: 12px; font-size: 11px; color: #6a8aaa; line-height: 1.7;" id="tradeRationale">Wird geladen...</div>
+                    </div>
+                </div>
+
+                <!-- SENTIMENT TAB -->
+                <div id="sentimentTab" class="hidden">
+                    <div style="background: #0b0e17; border: 1px solid #141c2e; border-radius: 6px; padding: 20px;">
+                        <div style="font-size: 9px; color: #3a5070; letter-spacing: 2px; margin-bottom: 20px;">SENTIMENT ANALYSE</div>
+                        <div style="margin-bottom: 20px;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 10px;">
+                                <span style="color: #6a8aaa; letter-spacing: 1px;">INSTITUTIONAL</span>
+                                <span style="color: #00d48a; font-weight: 600;" id="instSentiment">50%</span>
+                            </div>
+                            <div style="height: 6px; background: #1c2a40; border-radius: 3px; overflow: hidden;">
+                                <div id="instBar" style="width: 50%; height: 100%; background: linear-gradient(90deg, #00d48a66, #00d48a); border-radius: 3px;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 10px;">
+                                <span style="color: #6a8aaa; letter-spacing: 1px;">RETAIL</span>
+                                <span style="color: #6a8aff; font-weight: 600;" id="retSentiment">50%</span>
+                            </div>
+                            <div style="height: 6px; background: #1c2a40; border-radius: 3px; overflow: hidden;">
+                                <div id="retBar" style="width: 50%; height: 100%; background: linear-gradient(90deg, #6a8aff66, #6a8aff); border-radius: 3px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ── Clock ─────────────────────────────────────────────────────────────────
+        function updateClock() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const dateStr = now.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
+            document.getElementById('clockTime').textContent = timeStr;
+            document.getElementById('clockDate').textContent = dateStr;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // ── Get GEX values ─────────────────────────────────────────────────────────
+        function getGexText() {
+            const fields = ['spot', 'zeroGamma', 'callWall', 'putWall', 'maxPain', 'emHigh', 'emLow'];
+            const labels = ['Spot', 'Zero Gamma', 'Call Wall', 'Put Wall', 'Max Pain', 'EM High', 'EM Low'];
+            let text = '';
+            for (let i = 0; i < fields.length; i++) {
+                const val = document.getElementById(fields[i]).value.trim();
+                if (val) text += labels[i] + ': ' + val + '\n';
+            }
+            return text || 'Keine GEX-Daten eingegeben';
+        }
+
+        // ── Analyze ────────────────────────────────────────────────────────────────
+        async function runAnalysis() {
+            document.getElementById('idleState').classList.add('hidden');
+            document.getElementById('loadingState').classList.remove('hidden');
+            document.getElementById('errorState').classList.add('hidden');
+            document.getElementById('analysisResult').classList.add('hidden');
+            document.getElementById('analyzeBtn').disabled = true;
+
+            try {
+                const gexText = getGexText();
+                const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+                const res = await fetch('https://api.anthropic.com/v1/messages', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        model: 'claude-sonnet-4-20250514',
+                        max_tokens: 4500,
+                        system: `You are an elite NQ trader. Synthesize live market news + GEX dealer positioning into structured analysis. Output ONLY valid JSON between <JSON></JSON> tags: {"bias":"BULLISH|BEARISH|NEUTRAL","biasStrength":1-5,"summary":"2-3 sentences","keyLevels":{"resistance":["level"],"support":["level"],"pivot":"level"},"gexInsight":"1-2 sentences","catalysts":[{"type":"BULL|BEAR|NEUTRAL","title":"short","detail":"1 sentence"}],"sessionOutlook":{"premarket":"1 sentence","regularSession":"1 sentence","keyTime":"event"},"riskFactors":["r1","r2","r3"],"tradeIdea":{"direction":"LONG|SHORT|WAIT","entry":"zone","target":"target","stop":"stop","rationale":"1 sentence"},"sentiment":{"institutional":0-100,"retail":0-100,"options":"CALLS|PUTS|NEUTRAL"},"topHeadlines":["h1","h2","h3"]}`,
+                        tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+                        messages: [{
+                            role: 'user',
+                            content: `Heutiges Datum: ${today}\n\nErstelle NQ-Analyse. Suche aktuelle Marktnews + CNN Fear & Greed Index.\n\n=== TLADe GEX LEVELS ===\n${gexText}\n\nGib NUR das JSON zwischen <JSON></JSON> aus.`
+                        }]
+                    })
+                });
+
+                if (!res.ok) throw new Error(`API ${res.status}`);
+                const data = await res.json();
+                const text = (data.content || []).map(b => b.type === 'text' ? b.text : '').join('\n');
+                
+                const match = text.match(/<JSON>([\s\S]*?)<\/JSON>/i);
+                if (!match) throw new Error('Kein JSON gefunden');
+                const json = JSON.parse(match[1]);
+
+                displayAnalysis(json);
+            } catch (e) {
+                document.getElementById('loadingState').classList.add('hidden');
+                document.getElementById('errorState').classList.remove('hidden');
+                document.getElementById('errorMsg').textContent = '⚠ Fehler: ' + e.message;
+            } finally {
+                document.getElementById('analyzeBtn').disabled = false;
+            }
+        }
+
+        // ── Display ────────────────────────────────────────────────────────────────
+        function displayAnalysis(data) {
+            document.getElementById('loadingState').classList.add('hidden');
+            document.getElementById('analysisResult').classList.remove('hidden');
+
+            // Overview
+            document.getElementById('biasBig').textContent = data.bias || 'NEUTRAL';
+            document.getElementById('summarySummary').textContent = data.summary || 'Keine Zusammenfassung';
+            document.getElementById('analysisContent').innerHTML = (data.gexInsight || 'Keine GEX-Daten') + '<br><br>' + (data.catalysts ? data.catalysts.map(c => `<b>${c.type}</b>: ${c.title} — ${c.detail}`).join('<br>') : '');
+            
+            // Bias strength
+            const bars = Array(5).fill(0).map((_, i) => {
+                const filled = i < (data.biasStrength || 3);
+                const color = data.bias === 'BULLISH' ? '#00d48a' : data.bias === 'BEARISH' ? '#ff3f5e' : '#f0c040';
+                return `<div style="width: 16px; height: 16px; border-radius: 2px; background: ${filled ? color : '#1c2a40'}; border: 1px solid ${filled ? color : '#141c2e'};"></div>`;
+            }).join('');
+            document.getElementById('biasStrengthBars').innerHTML = bars;
+
+            // Levels
+            document.getElementById('resistanceLevels').innerHTML = (data.keyLevels?.resistance || []).map(l => `<div style="margin-bottom: 8px;">${l}</div>`).join('');
+            document.getElementById('pivotLevel').textContent = data.keyLevels?.pivot || '—';
+            document.getElementById('supportLevels').innerHTML = (data.keyLevels?.support || []).map(l => `<div style="margin-bottom: 8px;">${l}</div>`).join('');
+
+            // Trade
+            const idea = data.tradeIdea || {};
+            const dirCol = idea.direction === 'LONG' ? '#00d48a' : idea.direction === 'SHORT' ? '#ff3f5e' : '#f0c040';
+            document.getElementById('tradeDir').style.color = dirCol;
+            document.getElementById('tradeDir').textContent = idea.direction || 'WAIT';
+            document.getElementById('tradeEntry').textContent = idea.entry || '—';
+            document.getElementById('tradeTarget').textContent = idea.target || '—';
+            document.getElementById('tradeStop').textContent = idea.stop || '—';
+            document.getElementById('tradeRationale').textContent = idea.rationale || '—';
+
+            // Sentiment
+            const sent = data.sentiment || {};
+            document.getElementById('instSentiment').textContent = (sent.institutional || 50) + '%';
+            document.getElementById('retSentiment').textContent = (sent.retail || 50) + '%';
+            document.getElementById('instBar').style.width = (sent.institutional || 50) + '%';
+            document.getElementById('retBar').style.width = (sent.retail || 50) + '%';
+        }
+
+        // ── Tabs ────────────────────────────────────────────────────────────────
+        function switchTab(tab) {
+            document.querySelectorAll('[id$="Tab"]').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(tab + 'Tab').classList.remove('hidden');
+            event.target.classList.add('active');
+        }
+    </script>
+</body>
+</html>
